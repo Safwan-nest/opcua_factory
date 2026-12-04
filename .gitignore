@@ -5,3 +5,4 @@ reports/
 *.gcda
 *.gcno
 factory_server
+*.log
