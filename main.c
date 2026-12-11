@@ -4,6 +4,7 @@
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include "config.h"
 #include "hierarchy.h"
@@ -11,6 +12,20 @@
 #include "logic.h"
 
 static UA_Boolean running = true;
+
+static void filtered_log(void *ctx, UA_LogLevel level, UA_LogCategory category,
+                         const char *msg, va_list args) {
+    (void)ctx;
+    if (category != UA_LOGCATEGORY_USERLAND && level < UA_LOGLEVEL_WARNING)
+        return;
+    UA_Log_Stdout->log(UA_Log_Stdout->context, level, category, msg, args);
+}
+
+static void filtered_clear(UA_Logger *logger) {
+    (void)logger;
+}
+
+static UA_Logger g_filtered_logger = { filtered_log, NULL, filtered_clear };
 
 static void stopHandler(int sig) {
     (void)sig;
@@ -42,10 +57,12 @@ int main(int argc, char *argv[]) {
     const char *cfgPath = (argc > 1) ? argv[1] : "config.ini";
     load_app_config(cfgPath, &cfg);
 
-    UA_Server *server = UA_Server_new();
-    UA_ServerConfig *serverCfg = UA_Server_getConfig(server);
-    UA_ServerConfig_setMinimal(serverCfg, cfg.port, NULL);
-    apply_endpoint_config(serverCfg, &cfg);
+    UA_ServerConfig serverCfg;
+    memset(&serverCfg, 0, sizeof(serverCfg));
+    serverCfg.logging = &g_filtered_logger;
+    UA_ServerConfig_setMinimal(&serverCfg, cfg.port, NULL);
+    apply_endpoint_config(&serverCfg, &cfg);
+    UA_Server *server = UA_Server_newWithConfig(&serverCfg);
 
     UA_LOG_INFO(UA_Log_Stdout, UA_LOGCATEGORY_USERLAND,
                 "Starting OPC UA Server at opc.tcp://%s:%u (cycle=%ums, target=%d)",

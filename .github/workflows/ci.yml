@@ -19,7 +19,7 @@ jobs:
       - name: Install build, test, coverage, and static analysis tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y cmake build-essential python3 cppcheck gcovr
+          sudo apt-get install -y cmake build-essential python3 cppcheck gcovr flawfinder
 
       - name: Cache open62541 v1.4.11
         id: cache-open62541
@@ -56,16 +56,21 @@ jobs:
 
       - name: Generate line coverage report (gcovr)
         run: |
-          gcovr -r . --filter '(config|hierarchy|variables|logic)\.c$' \
+          gcovr -r . --filter '(config|hierarchy|variables|ua_helpers|logic|engine)\.c$' \
             --txt reports/coverage.txt --html-details reports/coverage.html
           cat reports/coverage.txt
 
       - name: Static analysis (cppcheck)
         run: |
           cppcheck --std=c99 --error-exitcode=1 \
-            main.c config.c hierarchy.c variables.c logic.c
+            main.c config.c hierarchy.c variables.c ua_helpers.c logic.c engine.c
           cppcheck --std=c99 --enable=warning,performance,portability \
-            main.c config.c hierarchy.c variables.c logic.c 2>&1 | tee reports/cppcheck.txt
+            main.c config.c hierarchy.c variables.c ua_helpers.c logic.c engine.c 2>&1 | tee reports/cppcheck.txt
+
+      - name: Security SAST scan (flawfinder)
+        run: |
+          set -o pipefail
+          flawfinder --minlevel=1 --error-level=4 main.c config.c hierarchy.c variables.c ua_helpers.c logic.c engine.c | tee reports/flawfinder.txt
 
       - name: Secret scan (Gitleaks)
         run: |

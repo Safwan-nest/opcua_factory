@@ -5,3 +5,6 @@ reports/
 *.gcda
 *.gcno
 factory_server
+*.log
+flowchart.md
+docs/week1_report.md
